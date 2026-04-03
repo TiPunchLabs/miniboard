@@ -7,3 +7,5 @@ github-terraform
 docs
 README.md
 LICENSE
+Dockerfile
+CLAUDE.md

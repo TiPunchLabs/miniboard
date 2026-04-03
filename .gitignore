@@ -1,3 +1,9 @@
+# Claude Code
+.claude/
+CLAUDE.md
+.playwright-mcp/
+docs/superpowers/
+
 # Common
 .DS_Store
 Thumbs.db
