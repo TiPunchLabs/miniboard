@@ -1,0 +1,9 @@
+.git
+.gitignore
+.claude
+.playwright-mcp
+.pre-commit-config.yaml
+github-terraform
+docs
+README.md
+LICENSE
