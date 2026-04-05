@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Miniboard</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230f0f0f'/><rect x='4' y='6' width='6' height='16' rx='2' fill='%23a78bfa'/><rect x='13' y='6' width='6' height='12' rx='2' fill='%2360a5fa'/><rect x='22' y='6' width='6' height='20' rx='2' fill='%234ade80'/></svg>">
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --card: #242424;
+    --card-hover: #2e2e2e;
+    --border: #333;
+    --text: #e0e0e0;
+    --text-muted: #888;
+    --accent-ideas: #a78bfa;
+    --accent-build: #60a5fa;
+    --accent-todo-p1: #f87171;
+    --accent-todo-p2: #fb923c;
+    --accent-wip: #facc15;
+    --accent-done: #4ade80;
+    --accent-explore: #38bdf8;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  header h1 { font-size: 18px; font-weight: 600; letter-spacing: 1px; }
+
+  #searchInput {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    width: 200px;
+    transition: border-color 0.15s;
+  }
+
+  #searchInput:focus { border-color: #555; }
+
+  .header-actions { display: flex; gap: 8px; }
+
+  .header-actions button {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    transition: all 0.15s;
+  }
+
+  .header-actions button:hover { color: var(--text); border-color: #555; }
+
+  .stats-bar {
+    display: flex;
+    gap: 16px;
+    padding: 8px 20px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .stat { display: flex; align-items: center; gap: 6px; }
+  .stat-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .stat-value { font-weight: 600; color: var(--text); }
+
+  .board {
+    display: flex;
+    gap: 12px;
+    padding: 16px;
+    flex: 1;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .column {
+    min-width: 260px;
+    max-width: 300px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+
+  .column-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .column-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .column-indicator { width: 10px; height: 10px; border-radius: 3px; }
+
+  .column-count {
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--card);
+    padding: 2px 8px;
+    border-radius: 10px;
+    color: var(--text-muted);
+  }
+
+  .column-cards {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .column-cards::-webkit-scrollbar { width: 4px; }
+  .column-cards::-webkit-scrollbar-track { background: transparent; }
+  .column-cards::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  .column-cards.drag-over { background: rgba(255, 255, 255, 0.02); }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    cursor: grab;
+    transition: all 0.15s;
+    position: relative;
+  }
+
+  .card:hover { background: var(--card-hover); border-color: #444; }
+  .card.dragging { opacity: 0.4; transform: scale(0.95); }
+
+  .card-text {
+    font-size: 13px;
+    line-height: 1.5;
+    word-break: break-word;
+  }
+
+  /* Markdown rendered content */
+  .md-content p { margin: 0 0 6px 0; }
+  .md-content p:last-child { margin-bottom: 0; }
+  .md-content strong { font-weight: 700; color: var(--text); }
+  .md-content em { font-style: italic; }
+  .md-content code {
+    background: var(--bg);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+  }
+  .md-content pre {
+    background: var(--bg);
+    padding: 8px 10px;
+    border-radius: 6px;
+    overflow-x: auto;
+    margin: 6px 0;
+  }
+  .md-content pre code { background: none; padding: 0; font-size: 12px; }
+  .md-content ul, .md-content ol { margin: 4px 0; padding-left: 20px; }
+  .md-content li { margin: 2px 0; }
+  .md-content a { color: var(--accent-explore); text-decoration: none; }
+  .md-content a:hover { text-decoration: underline; }
+  .md-content blockquote {
+    border-left: 3px solid var(--border);
+    padding-left: 10px;
+    margin: 6px 0;
+    color: var(--text-muted);
+  }
+  .md-content h1, .md-content h2, .md-content h3,
+  .md-content h4, .md-content h5, .md-content h6 {
+    margin: 8px 0 4px 0;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .md-content h1 { font-size: 16px; }
+  .md-content h2 { font-size: 15px; }
+  .md-content h3 { font-size: 14px; }
+  .md-content h4, .md-content h5, .md-content h6 { font-size: 13px; }
+  .md-content hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 8px 0;
+  }
+  .md-content img { max-width: 100%; border-radius: 4px; }
+  .md-content table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 6px 0;
+    font-size: 12px;
+  }
+  .md-content thead th {
+    text-align: left;
+    padding: 6px 10px;
+    border-bottom: 2px solid var(--border);
+    color: var(--text);
+    font-weight: 600;
+    background: var(--bg);
+  }
+  .md-content tbody td {
+    padding: 5px 10px;
+    border-bottom: 1px solid rgba(51, 51, 51, 0.5);
+    color: var(--text-muted);
+    word-break: break-word;
+  }
+  .md-content tbody tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+  .card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .card-date { opacity: 0.6; }
+
+  .card-delete {
+    opacity: 0;
+    background: none;
+    border: none;
+    color: #f87171;
+    cursor: pointer;
+    font-size: 14px;
+    padding: 0 4px;
+    transition: opacity 0.15s;
+  }
+
+  .card:hover .card-delete { opacity: 0.6; }
+  .card-delete:hover { opacity: 1 !important; }
+
+  .add-card {
+    padding: 8px;
+    flex-shrink: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .add-card-btn {
+    width: 100%;
+    background: none;
+    border: 1px dashed var(--border);
+    color: var(--text-muted);
+    padding: 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.15s;
+  }
+
+  .add-card-btn:hover { border-color: #555; color: var(--text); }
+
+  .btn-confirm { background: #4ade80; color: #000; font-weight: 600; }
+  .btn-cancel { background: var(--card); color: var(--text-muted); border: 1px solid var(--border) !important; }
+
+  /* ========== Add/Edit Modal ========== */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    z-index: 100;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .modal-overlay.active { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    /* resizable */
+    resize: both;
+    min-width: 400px;
+    min-height: 350px;
+    width: 560px;
+    height: 520px;
+    max-width: 90vw;
+    max-height: 90vh;
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    cursor: default;
+  }
+
+  .modal-header h2 { font-size: 15px; font-weight: 600; }
+
+  .modal-column-badge {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .modal-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 20px;
+    gap: 12px;
+    overflow-y: auto;
+  }
+
+  .modal-field { display: flex; flex-direction: column; gap: 4px; }
+  .modal-field.grow { flex: 1; }
+
+  .modal-field label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+  }
+
+  .modal-field input,
+  .modal-field textarea {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .modal-field input:focus,
+  .modal-field textarea:focus {
+    border-color: #555;
+  }
+
+  .modal-field textarea {
+    flex: 1;
+    min-height: 80px;
+    resize: none;
+    line-height: 1.6;
+  }
+
+  .modal-hint {
+    font-size: 11px;
+    color: var(--text-muted);
+    opacity: 0.6;
+    font-style: italic;
+  }
+
+  .modal-footer {
+    display: flex;
+    gap: 8px;
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    justify-content: flex-end;
+    flex-shrink: 0;
+  }
+
+  .modal-footer button {
+    padding: 8px 20px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    font-size: 13px;
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+
+  .modal-footer button:hover { filter: brightness(1.1); }
+
+  .modal-resize-hint {
+    position: absolute;
+    bottom: 4px;
+    right: 8px;
+    font-size: 10px;
+    color: var(--text-muted);
+    opacity: 0.3;
+    pointer-events: none;
+  }
+
+  /* ========== About Modal ========== */
+  .about-content {
+    padding: 20px;
+    font-size: 13px;
+    line-height: 1.8;
+    color: var(--text);
+    overflow-y: auto;
+  }
+
+  .about-content h3 {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 20px 0 8px 0;
+    color: var(--text);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+  }
+
+  .about-content h3:first-child { margin-top: 0; }
+
+  .about-content p {
+    margin: 6px 0;
+    color: var(--text-muted);
+  }
+
+  .about-content .workflow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 10px 0;
+  }
+
+  .about-content .workflow-step {
+    padding: 4px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #000;
+  }
+
+  .about-content .workflow-arrow {
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+
+  .about-content kbd {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-family: inherit;
+    color: var(--text);
+  }
+
+  .about-content table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 8px 0;
+    font-size: 12px;
+  }
+
+  .about-content table th {
+    text-align: left;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  .about-content table td {
+    padding: 6px 10px;
+    border-bottom: 1px solid rgba(51, 51, 51, 0.5);
+    color: var(--text-muted);
+  }
+
+  .about-content table td:first-child {
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  .about-version {
+    margin-top: 20px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--text-muted);
+    opacity: 0.5;
+    text-align: center;
+  }
+
+  /* Markdown preview in modal */
+  .md-preview-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text-muted);
+    cursor: pointer;
+    user-select: none;
+  }
+  .md-preview-toggle input { cursor: pointer; }
+
+  .md-preview-pane {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    line-height: 1.6;
+    min-height: 60px;
+    max-height: 200px;
+    overflow-y: auto;
+    display: none;
+  }
+
+  .md-preview-pane.active { display: block; }
+
+  /* Edit inline (for quick double-click edits) */
+  .card-edit-input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid #555;
+    color: var(--text);
+    padding: 6px 8px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-family: inherit;
+    resize: vertical;
+    min-height: 40px;
+    outline: none;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>MINIBOARD</h1>
+  <input type="text" id="searchInput" placeholder="Search..." oninput="filterCards(this.value)" />
+  <div class="header-actions">
+    <button onclick="openImportModal()">Import</button>
+    <button onclick="exportData()">Export</button>
+    <button onclick="openAbout()" title="About & Help">?</button>
+  </div>
+</header>
+
+<div class="stats-bar" id="statsBar"></div>
+
+<div class="board" id="board"></div>
+
+<!-- Unified Modal -->
+<div class="modal-overlay" id="modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modalBox">
+    <div class="modal-header">
+      <h2 id="modalTitle"></h2>
+      <span class="modal-column-badge" id="modalBadge"></span>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-confirm" id="modalConfirmBtn" onclick="confirmModal()">Add</button>
+    </div>
+    <span class="modal-resize-hint">drag corner to resize</span>
+  </div>
+</div>
+
+<script>
+const COLUMNS = [
+  { id: 'ideas',    title: 'Idees',           color: 'var(--accent-ideas)' },
+  { id: 'explore',  title: 'A Explorer',      color: 'var(--accent-explore)' },
+  { id: 'build',    title: 'A Construire',     color: 'var(--accent-build)' },
+  { id: 'todo-p1',  title: 'Todo P1',         color: 'var(--accent-todo-p1)' },
+  { id: 'todo-p2',  title: 'Todo P2',         color: 'var(--accent-todo-p2)' },
+  { id: 'wip',      title: 'In Progress',     color: 'var(--accent-wip)' },
+  { id: 'done',     title: 'Done',            color: 'var(--accent-done)' },
+];
+
+// Templates per column — pre-formatted content for each type
+const TEMPLATES = {
+  'ideas': {
+    fields: [
+      { key: 'title', label: 'Titre', type: 'input', placeholder: "L'idee en une phrase" },
+      { key: 'description', label: 'Description', type: 'textarea', placeholder: "Decrire l'idee, le probleme que ca resout, l'inspiration..." },
+      { key: 'reference', label: 'Reference / Inspiration', type: 'input', placeholder: 'Lien, personne, projet qui a inspire cette idee' },
+    ],
+    format: (v) => {
+      let t = v.title || '';
+      if (v.description) t += '\n' + v.description;
+      if (v.reference) t += '\nref: ' + v.reference;
+      return t;
+    },
+    hint: "Capturer l'idee brute. Pas besoin d'etre precis, juste noter pour ne pas oublier.",
+  },
+  'explore': {
+    fields: [
+      { key: 'subject', label: 'Sujet', type: 'input', placeholder: 'Le sujet a explorer' },
+      { key: 'question', label: 'Question / Objectif', type: 'textarea', placeholder: "Qu'est-ce que je veux comprendre ou decouvrir ?" },
+      { key: 'resources', label: 'Ressources', type: 'input', placeholder: 'Liens, docs, outils a consulter' },
+    ],
+    format: (v) => {
+      let t = v.subject || '';
+      if (v.question) t += '\n' + v.question;
+      if (v.resources) t += '\nressources: ' + v.resources;
+      return t;
+    },
+    hint: "Definir clairement ce que tu cherches a comprendre. Ca aide a savoir quand tu as fini.",
+  },
+  'build': {
+    fields: [
+      { key: 'name', label: 'Nom', type: 'input', placeholder: 'Nom du skill / subagent / outil' },
+      { key: 'type', label: 'Type', type: 'input', placeholder: 'skill | subagent | tool | script' },
+      { key: 'objective', label: 'Objectif', type: 'textarea', placeholder: 'A quoi ca sert, quel probleme ca resout' },
+      { key: 'specs', label: 'Specs / Contraintes', type: 'textarea', placeholder: 'MCP a utiliser, references, contraintes techniques...' },
+    ],
+    format: (v) => {
+      let t = '';
+      if (v.type) t += '[' + v.type + '] ';
+      t += v.name || '';
+      if (v.objective) t += '\n' + v.objective;
+      if (v.specs) t += '\nspecs: ' + v.specs;
+      return t;
+    },
+    hint: "Specifier assez pour pouvoir demarrer le build sans ambiguite.",
+  },
+  'todo-p1': {
+    fields: [
+      { key: 'task', label: 'Tache', type: 'input', placeholder: 'Quoi faire' },
+      { key: 'context', label: 'Contexte', type: 'textarea', placeholder: 'Pourquoi maintenant, dependances, deadline...' },
+      { key: 'done_when', label: 'Done when', type: 'input', placeholder: "C'est fini quand..." },
+    ],
+    format: (v) => {
+      let t = v.task || '';
+      if (v.context) t += '\n' + v.context;
+      if (v.done_when) t += '\ndone when: ' + v.done_when;
+      return t;
+    },
+    hint: "P1 = urgent / important. Si c'est pas urgent, utilise P2.",
+  },
+  'todo-p2': {
+    fields: [
+      { key: 'task', label: 'Tache', type: 'input', placeholder: 'Quoi faire' },
+      { key: 'context', label: 'Contexte', type: 'textarea', placeholder: 'Pourquoi, contexte utile...' },
+      { key: 'done_when', label: 'Done when', type: 'input', placeholder: "C'est fini quand..." },
+    ],
+    format: (v) => {
+      let t = v.task || '';
+      if (v.context) t += '\n' + v.context;
+      if (v.done_when) t += '\ndone when: ' + v.done_when;
+      return t;
+    },
+    hint: "P2 = quand j'ai le temps. Important mais pas urgent.",
+  },
+  'wip': {
+    fields: [
+      { key: 'task', label: 'Tache', type: 'input', placeholder: 'Sur quoi je travaille' },
+      { key: 'status', label: 'Statut / Avancement', type: 'textarea', placeholder: "Ou j'en suis, prochaine etape..." },
+      { key: 'blockers', label: 'Blockers', type: 'input', placeholder: "Ce qui bloque (vide si rien)" },
+    ],
+    format: (v) => {
+      let t = v.task || '';
+      if (v.status) t += '\n' + v.status;
+      if (v.blockers) t += '\nblocker: ' + v.blockers;
+      return t;
+    },
+    hint: "Max 2-3 items en parallele. Si tu en as plus, repriorise.",
+  },
+  'done': {
+    fields: [
+      { key: 'task', label: 'Tache', type: 'input', placeholder: 'Ce qui a ete fait' },
+      { key: 'result', label: 'Resultat / Notes', type: 'textarea', placeholder: 'Ce qui a ete livre, notes utiles pour plus tard...' },
+    ],
+    format: (v) => {
+      let t = v.task || '';
+      if (v.result) t += '\n' + v.result;
+      return t;
+    },
+    hint: "Archiver proprement. Une ligne suffit si c'est trivial.",
+  },
+};
+
+// ========== State ==========
+
+let appData = null;
+let modalState = { mode: null, colId: null, cardId: null };
+
+function uid() { return Math.random().toString(36).slice(2, 10); }
+function today() { return new Date().toISOString().split('T')[0]; }
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function renderMarkdown(text) {
+  if (!text) return '';
+  let src = text;
+
+  // Protect code blocks from further processing
+  const codeBlocks = [];
+  src = src.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => {
+    const i = codeBlocks.length;
+    codeBlocks.push('<pre><code>' + escapeHtml(code.replace(/\n$/, '')) + '</code></pre>');
+    return '\x00CB' + i + '\x00';
+  });
+
+  // Protect inline code
+  const inlineCodes = [];
+  src = src.replace(/`([^`\n]+)`/g, (_, code) => {
+    const i = inlineCodes.length;
+    inlineCodes.push('<code>' + escapeHtml(code) + '</code>');
+    return '\x00IC' + i + '\x00';
+  });
+
+  // Parse tables before escaping (cells are individually escaped)
+  const tables = [];
+
+  // ASCII box-drawing tables (┌─┬─┐ │ │ └─┴─┘)
+  src = src.replace(/((?:^[ \t]*[┌├└│┐┤┘─┼┬┴╔╠╚║╗╣╝═╬╦╩].*$\n?)+)/gm, (block) => {
+    const rows = block.split('\n').filter(l => l.trim());
+    const dataRows = rows.filter(l => /[│║]/.test(l) && /[│║].*[^─═┬┴┼╬╦╩].*[│║]/.test(l));
+    if (dataRows.length === 0) return block;
+    const parsed = dataRows.map(row => row.split(/[│║]/).slice(1, -1).map(cell => cell.trim()));
+    if (parsed.length === 0) return block;
+    const i = tables.length;
+    let html = '<table><thead><tr>';
+    parsed[0].forEach(h => { html += '<th>' + escapeHtml(h) + '</th>'; });
+    html += '</tr></thead><tbody>';
+    parsed.slice(1).forEach(row => {
+      html += '<tr>';
+      row.forEach(cell => { html += '<td>' + escapeHtml(cell) + '</td>'; });
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    tables.push(html);
+    return '\x00TB' + i + '\x00';
+  });
+
+  // Markdown pipe tables (| col | col |)
+  src = src.replace(/((?:^\|.+\|[ \t]*$\n?){2,})/gm, (block) => {
+    const rows = block.split('\n').filter(l => l.trim());
+    if (rows.length < 2) return block;
+    const isSep = /^\|[\s:]*-{2,}[\s:]*\|/.test(rows[1]);
+    const parseRow = (row) => row.split('|').slice(1, -1).map(c => c.trim());
+    const i = tables.length;
+    let html = '<table>';
+    if (isSep) {
+      html += '<thead><tr>';
+      parseRow(rows[0]).forEach(h => { html += '<th>' + escapeHtml(h) + '</th>'; });
+      html += '</tr></thead><tbody>';
+      rows.slice(2).forEach(row => {
+        html += '<tr>';
+        parseRow(row).forEach(cell => { html += '<td>' + escapeHtml(cell) + '</td>'; });
+        html += '</tr>';
+      });
+    } else {
+      html += '<tbody>';
+      rows.forEach(row => {
+        html += '<tr>';
+        parseRow(row).forEach(cell => { html += '<td>' + escapeHtml(cell) + '</td>'; });
+        html += '</tr>';
+      });
+    }
+    html += '</tbody></table>';
+    tables.push(html);
+    return '\x00TB' + i + '\x00';
+  });
+
+  // Escape HTML in remaining text
+  src = escapeHtml(src);
+
+  // Headings (must be at line start)
+  src = src.replace(/^######\s+(.+)$/gm, '<h6>$1</h6>');
+  src = src.replace(/^#####\s+(.+)$/gm, '<h5>$1</h5>');
+  src = src.replace(/^####\s+(.+)$/gm, '<h4>$1</h4>');
+  src = src.replace(/^###\s+(.+)$/gm, '<h3>$1</h3>');
+  src = src.replace(/^##\s+(.+)$/gm, '<h2>$1</h2>');
+  src = src.replace(/^#\s+(.+)$/gm, '<h1>$1</h1>');
+
+  // Horizontal rule
+  src = src.replace(/^[-*_]{3,}\s*$/gm, '<hr>');
+
+  // Bold + italic
+  src = src.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
+  // Bold
+  src = src.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  // Italic
+  src = src.replace(/\*(.+?)\*/g, '<em>$1</em>');
+
+  // Links [text](url)
+  src = src.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+
+  // Blockquotes
+  src = src.replace(/^&gt;\s?(.+)$/gm, '<blockquote>$1</blockquote>');
+  // Merge consecutive blockquotes
+  src = src.replace(/<\/blockquote>\n<blockquote>/g, '\n');
+
+  // Unordered lists
+  src = src.replace(/^[-*]\s+(.+)$/gm, '<li>$1</li>');
+  src = src.replace(/((?:<li>.*<\/li>\n?)+)/g, '<ul>$1</ul>');
+
+  // Ordered lists
+  src = src.replace(/^\d+\.\s+(.+)$/gm, '<oli>$1</oli>');
+  src = src.replace(/((?:<oli>.*<\/oli>\n?)+)/g, (match) => {
+    return '<ol>' + match.replace(/<\/?oli>/g, (t) => t.replace('oli', 'li')) + '</ol>';
+  });
+
+  // Paragraphs: split by double newline
+  const blocks = src.split(/\n{2,}/);
+  src = blocks.map(b => {
+    b = b.trim();
+    if (!b) return '';
+    // Don't wrap block-level elements in <p>
+    if (/^<(h[1-6]|ul|ol|li|pre|blockquote|hr)/.test(b)) return b;
+    if (/^\x00CB/.test(b)) return b;
+    if (/^\x00TB/.test(b)) return b;
+    // Convert single newlines to <br>
+    return '<p>' + b.replace(/\n/g, '<br>') + '</p>';
+  }).join('\n');
+
+  // Restore protected blocks
+  src = src.replace(/\x00CB(\d+)\x00/g, (_, i) => codeBlocks[i]);
+  src = src.replace(/\x00IC(\d+)\x00/g, (_, i) => inlineCodes[i]);
+  src = src.replace(/\x00TB(\d+)\x00/g, (_, i) => tables[i]);
+
+  return src;
+}
+
+function getColumn(id) { return COLUMNS.find(c => c.id === id); }
+
+// ========== Data ==========
+
+function loadData() {
+  if (appData) return appData;
+  const raw = localStorage.getItem('miniboard-data');
+  if (raw) { appData = JSON.parse(raw); return appData; }
+  appData = {
+    'ideas': [
+      { id: uid(), text: "Outil pour organiser simplement ma journee", date: "2026-03-14" },
+      { id: uid(), text: "BD format Instagram inspire manhwa — generer toujours le meme personnage", date: "2026-03-14" },
+      { id: uid(), text: "Plateforme de scenarios de missions (cf Stephane Robert Linux)", date: "2026-03-14" },
+      { id: uid(), text: "Projet n8n en local: automatiser la gestion documentation/connaissance via claude code", date: "2026-03-14" },
+    ],
+    'explore': [
+      { id: uid(), text: "Optimisation du context: sub-agents + workflow", date: "2026-03-14" },
+      { id: uid(), text: "Prompt discovery (lost in the middle) — c'est quoi ?", date: "2026-03-14" },
+      { id: uid(), text: "Les teams (claude code)", date: "2026-03-14" },
+      { id: uid(), text: "Terminal tracke: analyser les requetes API claude code (proxyman ?)", date: "2026-03-14" },
+      { id: uid(), text: "HorizontalPodAutoscaler — c'est quoi, a quoi ca sert ?", date: "2026-03-14" },
+      { id: uid(), text: "Explorer Snyk", date: "2026-03-14" },
+      { id: uid(), text: "Identifier les problemes d'attribution IP sur un reseau", date: "2026-03-14" },
+      { id: uid(), text: "Resolution DNS svc: web-svc.field.svc.cluster.local", date: "2026-03-14" },
+      { id: uid(), text: "Retrouver la conversation claude MCP du gouvernement", date: "2026-03-14" },
+      { id: uid(), text: "Trouver une solution pour faire du Python tous les jours", date: "2026-03-14" },
+    ],
+    'build': [
+      { id: uid(), text: "Skill: Meta-Prompt Creator (prompt engineering via /skill-creator)", date: "2026-03-14" },
+      { id: uid(), text: "Skill: Agent Creator", date: "2026-03-14" },
+      { id: uid(), text: "Skill: Incident Creator (fichiers dans 00-inbox)", date: "2026-03-14" },
+      { id: uid(), text: "Skill: Dojo Checker (verifier depots/dojo a jour)", date: "2026-03-14" },
+      { id: uid(), text: "Subagent: explore-docs (documentation via MCP context7)", date: "2026-03-14" },
+      { id: uid(), text: "Subagent: explore-fast (recherche rapide via exa MCP)", date: "2026-03-14" },
+      { id: uid(), text: "Subagents: clean-code-runner, code-reviewer, code-simplifier, implementer, snipper, websearch", date: "2026-03-14" },
+    ],
+    'todo-p1': [],
+    'todo-p2': [
+      { id: uid(), text: "Tuto exploitation image envoyproxy/envoy:v1.28-latest", date: "2026-03-14" },
+      { id: uid(), text: "Tuto docker-registry Secret", date: "2026-03-14" },
+      { id: uid(), text: "Documentation repository docker local :5000", date: "2026-03-14" },
+      { id: uid(), text: "Adeline: idees d'automatisation + bonnes pratiques", date: "2026-03-14" },
+      { id: uid(), text: "Article: revoir homelab avec la nouvelle infra", date: "2026-03-14" },
+    ],
+    'wip': [
+      { id: uid(), text: "Provisionning VM bastion (post reinstall Proxmox)", date: "2026-03-14" },
+      { id: uid(), text: "Flyers avec Adeline (texte fait moi-meme)", date: "2026-03-14" },
+    ],
+    'done': [
+      { id: uid(), text: "Mirroring depot GitHub homelab — corrige", date: "2026-03-14" },
+      { id: uid(), text: "Simulations 8 et 9: images avec tags", date: "2026-03-14" },
+    ],
+  };
+  return appData;
+}
+
+function saveData() {
+  localStorage.setItem('miniboard-data', JSON.stringify(appData));
+  updateStats();
+}
+
+// Sync appData column assignments from DOM (used after drag & drop)
+function syncFromDom() {
+  const allCards = {};
+  COLUMNS.forEach(col => {
+    (appData[col.id] || []).forEach(c => { allCards[c.id] = c; });
+  });
+  COLUMNS.forEach(col => {
+    appData[col.id] = [];
+    document.querySelectorAll(`#col-${col.id} .card`).forEach(card => {
+      const c = allCards[card.dataset.id];
+      if (c) appData[col.id].push(c);
+    });
+  });
+}
+
+// ========== Render ==========
+
+function render() {
+  const data = loadData();
+  if (!localStorage.getItem('miniboard-data')) localStorage.setItem('miniboard-data', JSON.stringify(appData));
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+
+  COLUMNS.forEach(col => {
+    const cards = data[col.id] || [];
+    const colEl = document.createElement('div');
+    colEl.className = 'column';
+    colEl.innerHTML = `
+      <div class="column-header">
+        <div class="column-title">
+          <div class="column-indicator" style="background: ${col.color}"></div>
+          ${col.title}
+        </div>
+        <div class="column-count">${cards.length}</div>
+      </div>
+      <div class="column-cards" id="col-${col.id}"
+           ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event, '${col.id}')">
+        ${cards.map(c => cardHTML(c)).join('')}
+      </div>
+      <div class="add-card">
+        <button class="add-card-btn" onclick="openAddModal('${col.id}')">+ Add</button>
+      </div>
+    `;
+    board.appendChild(colEl);
+  });
+
+  updateStats();
+}
+
+function cardHTML(c) {
+  return `
+    <div class="card" draggable="true" data-id="${c.id}" data-date="${c.date}"
+         ondragstart="onDragStart(event)" ondragend="onDragEnd(event)"
+         ondblclick="openEditModal(this)">
+      <div class="card-text md-content">${renderMarkdown(c.text)}</div>
+      <div class="card-meta">
+        <span class="card-date">${c.date}</span>
+        <button class="card-delete" onclick="deleteCard(this)" title="Delete">&#x2715;</button>
+      </div>
+    </div>
+  `;
+}
+
+function updateStats() {
+  const bar = document.getElementById('statsBar');
+  const total = document.querySelectorAll('.card').length;
+  const counts = {};
+  COLUMNS.forEach(col => {
+    counts[col.id] = document.querySelectorAll(`#col-${col.id} .card`).length;
+  });
+  const done = counts['done'] || 0;
+  const wip = counts['wip'] || 0;
+  const todoTotal = (counts['todo-p1'] || 0) + (counts['todo-p2'] || 0);
+  const ideasTotal = (counts['ideas'] || 0) + (counts['explore'] || 0) + (counts['build'] || 0);
+
+  bar.innerHTML = `
+    <div class="stat"><div class="stat-dot" style="background: var(--accent-ideas)"></div> Backlog <span class="stat-value">${ideasTotal}</span></div>
+    <div class="stat"><div class="stat-dot" style="background: var(--accent-todo-p1)"></div> Todo <span class="stat-value">${todoTotal}</span></div>
+    <div class="stat"><div class="stat-dot" style="background: var(--accent-wip)"></div> In Progress <span class="stat-value">${wip}</span></div>
+    <div class="stat"><div class="stat-dot" style="background: var(--accent-done)"></div> Done <span class="stat-value">${done}</span></div>
+    <div class="stat" style="margin-left: auto; opacity: 0.5;">Total <span class="stat-value">${total}</span></div>
+  `;
+
+  COLUMNS.forEach(col => {
+    const countEl = document.querySelector(`#col-${col.id}`)?.closest('.column')?.querySelector('.column-count');
+    if (countEl) countEl.textContent = counts[col.id] || 0;
+  });
+}
+
+// ========== Drag & Drop ==========
+
+let draggedCard = null;
+let dragOrigin = null; // { container, nextSibling } to restore on cancelled drag
+
+function onDragStart(e) {
+  draggedCard = e.target;
+  dragOrigin = {
+    container: e.target.parentElement,
+    nextSibling: e.target.nextElementSibling,
+  };
+  e.target.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+}
+
+function onDragEnd(e) {
+  e.target.classList.remove('dragging');
+  document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+  // If drop didn't happen (dragOrigin not cleared), restore original position
+  if (dragOrigin && draggedCard) {
+    if (dragOrigin.nextSibling) {
+      dragOrigin.container.insertBefore(draggedCard, dragOrigin.nextSibling);
+    } else {
+      dragOrigin.container.appendChild(draggedCard);
+    }
+  }
+  draggedCard = null;
+  dragOrigin = null;
+}
+
+function onDragOver(e) {
+  e.preventDefault();
+  e.currentTarget.classList.add('drag-over');
+  const afterElement = getDragAfterElement(e.currentTarget, e.clientY);
+  if (afterElement) {
+    e.currentTarget.insertBefore(draggedCard, afterElement);
+  } else {
+    e.currentTarget.appendChild(draggedCard);
+  }
+}
+
+function onDragLeave(e) { e.currentTarget.classList.remove('drag-over'); }
+
+function onDrop(e) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over');
+  dragOrigin = null; // Clear origin so onDragEnd doesn't restore
+  syncFromDom();
+  saveData();
+}
+
+function getDragAfterElement(container, y) {
+  const elements = [...container.querySelectorAll('.card:not(.dragging)')];
+  return elements.reduce((closest, child) => {
+    const box = child.getBoundingClientRect();
+    const offset = y - box.top - box.height / 2;
+    if (offset < 0 && offset > closest.offset) return { offset, element: child };
+    return closest;
+  }, { offset: Number.NEGATIVE_INFINITY }).element;
+}
+
+// ========== Delete ==========
+
+function deleteCard(btn) {
+  const card = btn.closest('.card');
+  const cardId = card.dataset.id;
+  const colId = card.closest('.column-cards').id.replace('col-', '');
+  card.style.opacity = '0';
+  card.style.transform = 'scale(0.9)';
+  setTimeout(() => {
+    card.remove();
+    // Remove from appData directly
+    if (appData[colId]) {
+      appData[colId] = appData[colId].filter(c => c.id !== cardId);
+    }
+    saveData();
+  }, 150);
+}
+
+// ========== Modal: Add ==========
+
+function openAddModal(colId) {
+  const col = getColumn(colId);
+  const template = TEMPLATES[colId];
+  modalState = { mode: 'add', colId, cardId: null };
+
+  document.getElementById('modalTitle').textContent = 'New card';
+  const badge = document.getElementById('modalBadge');
+  badge.textContent = col.title;
+  badge.style.background = col.color;
+  badge.style.color = '#000';
+
+  const body = document.getElementById('modalBody');
+  let html = '';
+
+  template.fields.forEach((f, i) => {
+    const isTextarea = f.type === 'textarea';
+    const growClass = isTextarea ? ' grow' : '';
+    html += `<div class="modal-field${growClass}">`;
+    html += `<label for="field-${f.key}">${f.label}</label>`;
+    if (isTextarea) {
+      html += `<textarea id="field-${f.key}" placeholder="${f.placeholder}"></textarea>`;
+      html += `<label class="md-preview-toggle"><input type="checkbox" onchange="togglePreview('${f.key}', this.checked)"> Preview Markdown</label>`;
+      html += `<div class="md-preview-pane md-content" id="preview-${f.key}"></div>`;
+    } else {
+      html += `<input id="field-${f.key}" type="text" placeholder="${f.placeholder}" />`;
+    }
+    html += `</div>`;
+  });
+
+  html += `<div class="modal-hint">${template.hint}</div>`;
+  body.innerHTML = html;
+
+  document.getElementById('modalConfirmBtn').textContent = 'Add';
+  document.getElementById('modal').classList.add('active');
+
+  // Focus first field
+  setTimeout(() => {
+    const first = body.querySelector('input, textarea');
+    if (first) first.focus();
+  }, 50);
+
+  // Wire up live preview and keyboard shortcuts
+  wireModalFields(body);
+}
+
+// ========== Modal: Edit ==========
+
+function openEditModal(cardEl) {
+  const colContainer = cardEl.closest('.column-cards');
+  const colId = colContainer.id.replace('col-', '');
+  const col = getColumn(colId);
+  const template = TEMPLATES[colId];
+  const cardId = cardEl.dataset.id;
+
+  // Get full text from stored data
+  const data = loadData();
+  const cardData = data[colId]?.find(c => c.id === cardId);
+  if (!cardData) return;
+
+  modalState = { mode: 'edit', colId, cardId };
+
+  document.getElementById('modalTitle').textContent = 'Edit card';
+  const badge = document.getElementById('modalBadge');
+  badge.textContent = col.title;
+  badge.style.background = col.color;
+  badge.style.color = '#000';
+
+  // Parse existing text back into fields (best effort)
+  const lines = cardData.text.split('\n');
+  const parsed = parseTextToFields(lines, template);
+
+  const body = document.getElementById('modalBody');
+  let html = '';
+
+  template.fields.forEach((f) => {
+    const isTextarea = f.type === 'textarea';
+    const growClass = isTextarea ? ' grow' : '';
+    const val = escapeHtml(parsed[f.key] || '');
+    html += `<div class="modal-field${growClass}">`;
+    html += `<label for="field-${f.key}">${f.label}</label>`;
+    if (isTextarea) {
+      html += `<textarea id="field-${f.key}" placeholder="${f.placeholder}">${val}</textarea>`;
+      html += `<label class="md-preview-toggle"><input type="checkbox" onchange="togglePreview('${f.key}', this.checked)"> Preview Markdown</label>`;
+      html += `<div class="md-preview-pane md-content" id="preview-${f.key}"></div>`;
+    } else {
+      html += `<input id="field-${f.key}" type="text" placeholder="${f.placeholder}" value="${val}" />`;
+    }
+    html += `</div>`;
+  });
+
+  html += `<div class="modal-hint">${template.hint}</div>`;
+  body.innerHTML = html;
+
+  document.getElementById('modalConfirmBtn').textContent = 'Save';
+  document.getElementById('modal').classList.add('active');
+
+  // Wire up live preview and keyboard shortcuts
+  wireModalFields(body);
+
+  setTimeout(() => {
+    const first = body.querySelector('input, textarea');
+    if (first) first.focus();
+  }, 50);
+}
+
+function parseTextToFields(lines, template) {
+  const fields = template.fields;
+  const result = {};
+
+  // First field = first line (always)
+  if (fields.length > 0) {
+    let firstLine = lines[0] || '';
+    // Strip type prefix like [skill] for build
+    const typeMatch = firstLine.match(/^\[([^\]]+)\]\s*/);
+    if (typeMatch && fields.some(f => f.key === 'type')) {
+      result['type'] = typeMatch[1];
+      firstLine = firstLine.replace(/^\[([^\]]+)\]\s*/, '');
+    }
+    result[fields[0].key] = firstLine;
+  }
+
+  // Remaining lines: try to match "prefix: value" patterns, else assign to first textarea
+  const remaining = lines.slice(1);
+  const prefixMap = {
+    'ref': 'reference',
+    'ressources': 'resources',
+    'specs': 'specs',
+    'done when': 'done_when',
+    'blocker': 'blockers',
+  };
+
+  const unmatched = [];
+  remaining.forEach(line => {
+    let matched = false;
+    for (const [prefix, key] of Object.entries(prefixMap)) {
+      if (line.toLowerCase().startsWith(prefix + ':')) {
+        result[key] = line.slice(prefix.length + 1).trim();
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) unmatched.push(line);
+  });
+
+  // Assign unmatched to the first textarea field that isn't filled
+  if (unmatched.length > 0) {
+    const textareaField = fields.find(f => f.type === 'textarea' && !result[f.key]);
+    if (textareaField) {
+      result[textareaField.key] = unmatched.join('\n');
+    }
+  }
+
+  return result;
+}
+
+// ========== Modal: Preview & Helpers ==========
+
+function togglePreview(fieldKey, show) {
+  const preview = document.getElementById('preview-' + fieldKey);
+  const textarea = document.getElementById('field-' + fieldKey);
+  if (!preview || !textarea) return;
+  if (show) {
+    preview.innerHTML = renderMarkdown(textarea.value) || '<span style="color:var(--text-muted);font-style:italic">Nothing to preview</span>';
+    preview.classList.add('active');
+  } else {
+    preview.classList.remove('active');
+  }
+}
+
+function wireModalFields(body) {
+  // Live preview update on textarea input
+  body.querySelectorAll('textarea').forEach(textarea => {
+    const key = textarea.id.replace('field-', '');
+    textarea.addEventListener('input', () => {
+      const preview = document.getElementById('preview-' + key);
+      if (preview && preview.classList.contains('active')) {
+        preview.innerHTML = renderMarkdown(textarea.value) || '<span style="color:var(--text-muted);font-style:italic">Nothing to preview</span>';
+      }
+    });
+  });
+
+  // Enter on inputs triggers confirm, Escape closes
+  body.querySelectorAll('input[type="text"]').forEach(input => {
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); confirmModal(); }
+      if (e.key === 'Escape') closeModal();
+    });
+  });
+}
+
+// ========== Modal: Confirm ==========
+
+function confirmModal() {
+  if (modalState.mode === 'add' || modalState.mode === 'edit') {
+    const template = TEMPLATES[modalState.colId];
+    const values = {};
+    template.fields.forEach(f => {
+      const el = document.getElementById('field-' + f.key);
+      values[f.key] = el ? el.value.trim() : '';
+    });
+
+    // Check at least the first field has content
+    const firstKey = template.fields[0].key;
+    if (!values[firstKey]) {
+      const el = document.getElementById('field-' + firstKey);
+      if (el) { el.style.borderColor = '#f87171'; el.focus(); }
+      return;
+    }
+
+    const text = template.format(values);
+
+    if (modalState.mode === 'add') {
+      const card = { id: uid(), text, date: today() };
+      appData[modalState.colId].push(card);
+      const container = document.getElementById('col-' + modalState.colId);
+      container.insertAdjacentHTML('beforeend', cardHTML(card));
+      saveData();
+    } else if (modalState.mode === 'edit') {
+      const cards = appData[modalState.colId];
+      const idx = cards.findIndex(c => c.id === modalState.cardId);
+      if (idx >= 0) {
+        cards[idx].text = text;
+        localStorage.setItem('miniboard-data', JSON.stringify(appData));
+        render();
+      }
+    }
+
+    closeModal();
+  } else if (modalState.mode === 'import') {
+    const textarea = document.querySelector('#modalBody textarea');
+    try {
+      appData = JSON.parse(textarea.value);
+      localStorage.setItem('miniboard-data', JSON.stringify(appData));
+      render();
+      closeModal();
+    } catch (e) {
+      textarea.style.borderColor = '#f87171';
+    }
+  }
+}
+
+// ========== Modal: Import/Export ==========
+
+function exportData() {
+  const json = JSON.stringify(appData, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'miniboard-' + today() + '.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function openImportModal() {
+  modalState = { mode: 'import', colId: null, cardId: null };
+  const badge = document.getElementById('modalBadge');
+  badge.textContent = '';
+  badge.style.background = 'none';
+
+  document.getElementById('modalTitle').textContent = 'Import (JSON)';
+  document.getElementById('modalBody').innerHTML = `<div class="modal-field grow"><label>Paste JSON</label><textarea style="font-family:'Courier New',monospace;font-size:12px" placeholder="Paste exported JSON here..."></textarea></div>`;
+  document.getElementById('modalConfirmBtn').style.display = '';
+  document.getElementById('modalConfirmBtn').textContent = 'Import';
+  document.getElementById('modal').classList.add('active');
+}
+
+// ========== Modal: Close ==========
+
+// ========== Modal: About ==========
+
+function openAbout() {
+  modalState = { mode: 'about', colId: null, cardId: null };
+
+  document.getElementById('modalTitle').textContent = 'About & Help';
+  const badge = document.getElementById('modalBadge');
+  badge.textContent = '';
+  badge.style.background = 'none';
+
+  document.getElementById('modalBody').innerHTML = `
+    <div class="about-content">
+      <h3>Workflow</h3>
+      <p>Each card follows a lifecycle from idea to completion:</p>
+      <div class="workflow">
+        <span class="workflow-step" style="background:var(--accent-ideas)">Idees</span>
+        <span class="workflow-arrow">&rarr;</span>
+        <span class="workflow-step" style="background:var(--accent-explore)">Explorer</span>
+        <span class="workflow-arrow">&rarr;</span>
+        <span class="workflow-step" style="background:var(--accent-build)">Construire</span>
+        <span class="workflow-arrow">&rarr;</span>
+        <span class="workflow-step" style="background:var(--accent-todo-p1)">P1</span>
+        <span class="workflow-step" style="background:var(--accent-todo-p2)">P2</span>
+        <span class="workflow-arrow">&rarr;</span>
+        <span class="workflow-step" style="background:var(--accent-wip);color:#000">In Progress</span>
+        <span class="workflow-arrow">&rarr;</span>
+        <span class="workflow-step" style="background:var(--accent-done)">Done</span>
+      </div>
+
+      <h3>Columns</h3>
+      <table>
+        <tr><th>Column</th><th>Purpose</th></tr>
+        <tr><td>Idees</td><td>Brain dump — capture without filtering</td></tr>
+        <tr><td>A Explorer</td><td>Subjects to research or understand</td></tr>
+        <tr><td>A Construire</td><td>Skills, agents, tools to build — with specs</td></tr>
+        <tr><td>Todo P1</td><td>Urgent / important — do next</td></tr>
+        <tr><td>Todo P2</td><td>When I have time — important but not urgent</td></tr>
+        <tr><td>In Progress</td><td>Currently working on (max 2-3)</td></tr>
+        <tr><td>Done</td><td>Completed — archive and celebrate</td></tr>
+      </table>
+
+      <h3>Shortcuts</h3>
+      <table>
+        <tr><th>Action</th><th>How</th></tr>
+        <tr><td>Add a card</td><td>Click <kbd>+ Add</kbd> at the bottom of a column</td></tr>
+        <tr><td>Edit a card</td><td>Double-click on the card</td></tr>
+        <tr><td>Move a card</td><td>Drag & drop between columns</td></tr>
+        <tr><td>Delete a card</td><td>Hover the card, click <kbd>&#x2715;</kbd></td></tr>
+        <tr><td>Close modal</td><td><kbd>Esc</kbd> or click outside</td></tr>
+        <tr><td>Confirm input</td><td><kbd>Enter</kbd> (in single-line fields)</td></tr>
+      </table>
+
+      <h3>Data</h3>
+      <p>Everything is stored in your browser's <strong>localStorage</strong>.</p>
+      <p>Use <kbd>Export</kbd> to save a JSON backup. Use <kbd>Import</kbd> to restore it.</p>
+      <p>No server, no account, no tracking. Your data stays on your machine.</p>
+
+      <div class="about-version">Miniboard v1.0 — single-file, zero dependencies</div>
+    </div>
+  `;
+
+  document.getElementById('modalConfirmBtn').style.display = 'none';
+  document.getElementById('modal').classList.add('active');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('active');
+  document.getElementById('modalConfirmBtn').style.display = '';
+  modalState = { mode: null, colId: null, cardId: null };
+}
+
+// ========== Keyboard ==========
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeModal();
+});
+
+// ========== Search ==========
+
+function filterCards(query) {
+  const q = query.toLowerCase();
+  document.querySelectorAll('.card').forEach(card => {
+    const text = card.querySelector('.card-text').textContent.toLowerCase();
+    card.style.display = text.includes(q) ? '' : 'none';
+  });
+}
+
+// ========== Init ==========
+
+render();
+</script>
+</body>
+</html>

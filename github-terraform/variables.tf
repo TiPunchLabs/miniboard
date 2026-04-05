@@ -13,13 +13,13 @@ variable "github_owner" {
 variable "repository_name" {
   description = "Nom du dépôt GitHub"
   type        = string
-  default     = "simple-kanban"
+  default     = "miniboard"
 }
 
 variable "repository_description" {
   description = "Description du dépôt GitHub"
   type        = string
-  default     = "a simple kanban"
+  default     = "A personal task board in a single HTML file"
 }
 
 variable "repository_visibility" {
