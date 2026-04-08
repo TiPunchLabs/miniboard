@@ -1,5 +1,6 @@
 ---
 repos:
+  # -- General -----------------------------------------------------------
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0
     hooks:
@@ -7,22 +8,52 @@ repos:
       - id: trailing-whitespace
       - id: check-merge-conflict
       - id: check-yaml
-        files: \.(yml|yaml)$
+      - id: check-json
+      - id: check-added-large-files
+        args: ["--maxkb=500"]
       - id: detect-private-key
 
-  - repo: https://github.com/adrienverge/yamllint.git
-    rev: v1.35.1
+  # -- Security ----------------------------------------------------------
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks
+
+  # -- Commit message ----------------------------------------------------
+  - repo: https://github.com/commitizen-tools/commitizen
+    rev: v4.13.7
+    hooks:
+      - id: commitizen
+        stages: [commit-msg]
+
+  # -- YAML --------------------------------------------------------------
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.38.0
     hooks:
       - id: yamllint
-        files: \.(yml|yaml)$
 
-  - repo: https://github.com/scop/pre-commit-shfmt
-    rev: v3.11.0-1
+  # -- Markdown ----------------------------------------------------------
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: v0.47.0
     hooks:
-      - id: shfmt
+      - id: markdownlint-fix
+        exclude: ^(CLAUDE\.md|\.claude/)
 
-  - repo: https://github.com/koalaman/shellcheck-precommit
-    rev: v0.10.0
+  # -- GitLab CI ---------------------------------------------------------
+  - repo: local
     hooks:
-      - id: shellcheck
-        exclude: '(^|/)\.envrc$|(^|/)venv/'
+      - id: gitlab-ci-lint
+        name: gitlab-ci-lint
+        entry: glab ci lint
+        language: system
+        files: ^\.gitlab-ci\.yml$
+        pass_filenames: false
+
+  # -- Spelling ----------------------------------------------------------
+  - repo: https://github.com/codespell-project/codespell
+    rev: v2.4.1
+    hooks:
+      - id: codespell
+        args:
+          - -L
+          - titre,ist,connexion,recherche,tache,ajout,idees,colonnes,contenu

@@ -4,6 +4,15 @@ CLAUDE.md
 .playwright-mcp/
 docs/superpowers/
 
+# Secrets
+.envrc
+
+# Terraform
+*.tfstate
+*.tfstate.backup
+.terraform/
+.terraform.lock.hcl
+
 # Common
 .DS_Store
 Thumbs.db
@@ -11,6 +20,7 @@ Thumbs.db
 *.tmp
 *~
 .direnv/
+.venv/
 # HTML/CSS
 *.min.css
 *.min.js
