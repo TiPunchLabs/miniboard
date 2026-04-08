@@ -1,0 +1,18 @@
+[project]
+name = "miniboard"
+version = "0.1.0"
+description = "Personal task board — single HTML file, zero dependencies"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pre-commit",
+]
+
+[tool.commitizen]
+name = "cz_conventional_commits"
+tag_format = "v$version"
+
+[tool.codespell]
+ignore-words-list = "titre,ist,connexion,recherche,tache,ajout,idees,colonnes,contenu"
