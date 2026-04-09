@@ -1,19 +1,26 @@
-# Configuration du provider GitHub
-provider "github" {
-  token = var.github_token
-  owner = var.github_owner
-}
+# =============================================================================
+# GitHub Repository — Read-only mirror of GitLab
+# =============================================================================
+# This repository is a push mirror from GitLab. All development happens on
+# GitLab (issues, MRs, CI/CD). GitHub is read-only for public visibility.
+# =============================================================================
 
-# Ressource du dépôt GitHub
-resource "github_repository" "this" {
+resource "github_repository" "mirror" {
   name        = var.repository_name
   description = var.repository_description
-  visibility  = var.repository_visibility
+  visibility  = var.visibility
 
-  has_issues   = true
-  has_wiki     = false
-  has_projects = false
+  # Project metadata
+  homepage_url = "https://gitlab.com/tipunchlabs/miniboard"
+  topics       = ["kanban", "productivity", "vanilla-js", "docker", "mirror"]
 
-  auto_init             = false
-  delete_branch_on_merge = true
+  # Disable all collaboration features — GitLab is the source of truth
+  has_issues      = false
+  has_wiki        = false
+  has_projects    = false
+  # Archive protection
+  archive_on_destroy = true
+
+  # Vulnerability alerts (good practice even for mirrors)
+  vulnerability_alerts = true
 }

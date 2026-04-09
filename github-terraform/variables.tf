@@ -1,34 +1,41 @@
+# =============================================================================
+# GitHub Repository Variables
+# =============================================================================
+# These variables configure the GitHub repository managed by Terraform.
+# Sensitive values should be passed via environment variables or tfvars files.
+# =============================================================================
+
 variable "github_token" {
-  description = "Token d'accès personnel GitHub"
+  description = "GitHub Personal Access Token with repo scope. Set via TF_VAR_github_token environment variable."
   type        = string
   sensitive   = true
 }
 
 variable "github_owner" {
-  description = "Propriétaire du dépôt GitHub (utilisateur ou organisation)"
+  description = "GitHub organization or user that owns the repository."
   type        = string
   default     = "TiPunchLabs"
 }
 
 variable "repository_name" {
-  description = "Nom du dépôt GitHub"
+  description = "Name of the GitHub repository."
   type        = string
   default     = "miniboard"
 }
 
 variable "repository_description" {
-  description = "Description du dépôt GitHub"
+  description = "Short description displayed on the repository page."
   type        = string
-  default     = "A personal task board in a single HTML file"
+  default     = "Personal offline-first Kanban board — vanilla HTML/CSS/JS (mirror of GitLab)"
 }
 
-variable "repository_visibility" {
-  description = "Visibilité du dépôt (public ou private)"
+variable "visibility" {
+  description = "Repository visibility: 'public' or 'private'."
   type        = string
   default     = "public"
 
   validation {
-    condition     = contains(["public", "private"], var.repository_visibility)
-    error_message = "La visibilité doit être 'public' ou 'private'."
+    condition     = contains(["public", "private"], var.visibility)
+    error_message = "Visibility must be 'public' or 'private'."
   }
 }
